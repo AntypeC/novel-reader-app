@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="cnr-app" content="library">
+<meta name="theme-color" content="#1d2530">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Novel Reader">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Novel Reader</title>
+<style>
+:root{--bg:#e8ecef;--card:#f7f9fa;--ink:#18222c;--mute:#5b6a77;--line:#cfd7dd;--accent:#1f7a6d;--on:#fff;--tile:#d3e6e2}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1418;--card:#182027;--ink:#e6ebef;--mute:#93a1ad;--line:#2a343d;--accent:#5fc2b0;--on:#06201b;--tile:#1f3a37}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI","Noto Sans TC","PingFang TC",sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+h1{font:600 26px/1.2 "Noto Serif TC","Songti TC",serif;margin:8px 0 2px}
+.sub{color:var(--mute);margin:0 0 20px;font-size:14px}
+.books{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.book{display:grid;grid-template-columns:64px 1fr;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.cover{width:64px;height:88px;border-radius:5px;background:var(--tile) center/cover;display:grid;place-items:center;font:600 30px "Noto Serif TC",serif;color:var(--accent)}
+.book h2{font:600 18px/1.3 "Noto Serif TC",serif;margin:0 0 2px}
+.book small{display:block;color:var(--mute);font-size:13px}
+.tabs{display:flex;gap:4px;margin:0 0 16px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-radius:0;background:none;padding:10px 14px;min-height:0;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 12px}
+.card h3{font-size:16px;margin:0 0 2px}
+.card .sub{margin:2px 0 8px}
+.card .hint{margin:8px 0 0;font-size:13px}
+.meter{display:flex;gap:3px;height:10px;margin:8px 0}
+.meter i{display:block;border-radius:3px;min-width:4px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;background:var(--k)}
+.lane{display:grid;grid-template-columns:52px 1fr;gap:2px 10px;align-items:center;margin:6px 0}
+.lane .lname{font-size:13px;font-weight:600}
+.lane small,.lane .audio{grid-column:2;color:var(--mute);font-size:12px}
+.lane .audio{grid-column:2;font-size:13px}
+.strip{display:flex;gap:2px;height:14px}
+.strip i{flex:1;min-width:0;border-radius:2px;background:var(--empty)}
+:root{--empty:#d9dfe3}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--empty:#2a343d}}
+.grp{min-width:0}
+.src{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.src strong{font-size:14px;font-weight:600}
+.src .words small{overflow-wrap:anywhere}
+.src .row{margin-top:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+a.btn,button{font:inherit;font-size:14px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+a.btn.primary,button.primary{background:var(--accent);color:var(--on);border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+section{margin-top:28px}
+h3{font-size:15px;margin:0 0 6px}
+p{margin:6px 0;color:var(--mute);font-size:14px}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:16px}
+.empty ol{margin:8px 0 0;padding-left:20px;color:var(--mute);font-size:14px}
+.empty li{margin:4px 0}
+.note{min-height:1.4em}
+[hidden]{display:none!important}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.panel h3{margin:0 0 2px}
+label.field{display:grid;gap:4px;margin-top:12px;font-size:13px;color:var(--mute)}
+label.field input{font:inherit;font-size:15px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:42px;width:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line);margin-right:8px;vertical-align:baseline}
+.dot.ok{background:#3fb37f}
+.dot.bad{background:#d9923f}
+details.how{margin-top:10px;font-size:13px;color:var(--mute)}
+details.how summary{cursor:pointer;color:var(--ink)}
+details.how ol{margin:8px 0 0;padding-left:20px}
+details.how li{margin:4px 0}
+.err{color:#b3261e}
+@media (prefers-color-scheme:dark){.err{color:#ff8a80}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Novel Reader</h1>
+  <p class="sub" id="state">Opening…</p>
+  <div class="tabs" role="tablist">
+    <button id="tab-books" role="tab" type="button">Books</button>
+    <button id="tab-overview" role="tab" type="button">Overview</button>
+    <button id="tab-sync" role="tab" type="button">GitHub</button>
+  </div>
+  <div id="pane-books">
+  <ul class="books" id="books" aria-live="polite"></ul>
+  <div id="empty" class="empty" hidden>
+    <strong>No books yet</strong>
+    <ol>
+      <li>On your computer, in the userscript reader: <em>More → Downloads → Novel text</em>, choose <em>Save</em>, then <em>Download file</em>.</li>
+      <li>Move that file to this device and choose it below.</li>
+    </ol>
+  </div>
+  <section>
+    <h3>Add a book</h3>
+    <div class="row">
+      <button class="primary" id="pick" type="button">Choose book files</button>
+      <button id="keep" type="button" hidden>Keep my books safe</button>
+    </div>
+    <p class="note" id="note" role="status"></p>
+  </section>
+  <section>
+    <h3>Audio</h3>
+    <p class="hint">Audio and Edge narration you send from the userscript (<em>Downloads → Send to the app</em>) are added when you open a book here. To add audio by hand instead, press the file button beside a saved part in the userscript's <em>Downloads → Bilibili audio</em>, then open a book here and use <em>More → Downloads → Add audio file</em>.</p>
+  </section>
+  </div>
+  <div id="pane-overview" hidden><div id="overview"></div></div>
+  <div id="pane-sync" hidden>
+  <section>
+    <h3>Sync across devices</h3>
+    <div class="panel">
+      <p id="syncState" role="status" style="margin:0;color:var(--ink)"><span class="dot" id="syncDot"></span><span id="syncText">Not set up</span></p>
+      <p id="syncDetail" style="margin-top:2px"></p>
+      <div id="syncForm">
+        <label class="field">Private repository<input id="syncRepo" type="text" placeholder="your-name/novel-library" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <label class="field">Access token<input id="syncToken" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      </div>
+      <div class="row">
+        <button class="primary" id="syncSave" type="button">Save and sync</button>
+        <button id="syncNow" type="button" hidden>Sync now</button>
+        <button id="syncOff" type="button" hidden>Disconnect</button>
+      </div>
+      <details class="how">
+        <summary>How to set it up</summary>
+        <ol>
+          <li>On GitHub, make a new <strong>private</strong> repository (tick “Add a README”).</li>
+          <li>Settings → Developer settings → Fine-grained tokens → Generate. Choose only that repository, and give it <em>Contents: Read and write</em>.</li>
+          <li>Paste the repository name and the token here on each device. The token stays in this browser only.</li>
+        </ol>
+        <p>Books and your place sync both ways. Audio and narration are not sent from here: narration syncs from a book’s <em>Downloads → Narration</em>, and audio files you move by hand.</p>
+      </details>
+    </div>
+  </section>
+  <section>
+    <h3>Stored on GitHub</h3>
+    <div id="remote"></div>
+  </section>
+  </div>
+    <p id="space"></p>
+  <input id="files" type="file" accept=".json,application/json" multiple hidden>
+</main>
+<script src="db.js"></script>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+<script src="overview.js"></script>
+</body>
+</html>

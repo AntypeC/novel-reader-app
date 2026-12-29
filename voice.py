@@ -3,7 +3,14 @@
 Needs edge-tts in the Python that runs the launcher. Without it the launcher still works; only the voice is off.
 opencc turns the text into Simplified characters for the voice. Without it (it is hard to install on Android) the app's own conversion is used.
 """
-import asyncio, base64, functools, importlib.util, json
+import asyncio, base64, functools, importlib.util, json, os, sys
+
+# On a phone nothing has to be installed: voice-parts.zip holds edge-tts and what it needs, in plain Python (tools/make-voice-parts.py).
+PARTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "voice-parts.zip")
+if os.path.isfile(PARTS):
+    sys.path.insert(0, PARTS)
+    for part in ("AIOHTTP", "MULTIDICT", "YARL", "FROZENLIST", "PROPCACHE"):
+        os.environ[part + "_NO_EXTENSIONS"] = "1"
 
 VOICES = {"zh-CN-YunxiNeural", "zh-CN-YunjianNeural", "zh-CN-XiaoxiaoNeural", "zh-TW-YunJheNeural"}
 MAX_TEXT = 2500
@@ -83,4 +90,13 @@ def speak(raw, aligned):
         return 200, json.dumps({"audio": base64.b64encode(audio).decode("ascii"), "mime": "audio/mpeg", "boundaries": boundaries,
                                 "duration": max((b["end"] for b in boundaries), default=0)}).encode(), "application/json"
     except Exception as e:  # noqa: BLE001
-        return error(502, str(e))
+        why = str(e) or type(e).__name__
+        if "name resolution" in why or "No address associated" in why or "Cannot connect" in why or "unreachable" in why:
+            why = "no connection to Microsoft's voice service: " + why
+        return error(502, why)
+
+
+def check():
+    """One line for the window of the phone's start script."""
+    status, body, _ = speak(json.dumps({"text": "你好"}), False)
+    return "VOICE: OK" if status == 200 else "VOICE: NOT WORKING - " + json.loads(body)["error"][:200]

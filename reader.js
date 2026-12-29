@@ -19482,7 +19482,7 @@ html.cnr-pushed #cnr-root > :is(.cc-io-job, .cc-toast)[data-where="novel"] { lef
         let result;
         if (window.__cnrStandalone) {
             const r = await fetch(narrBridge("tts-aligned"), { method: "POST", headers: { "Content-Type": "application/json" }, body, signal });
-            if (!r.ok) throw new Error("HTTP " + r.status);
+            if (!r.ok) { let why = ""; try { why = (await r.json()).error || ""; } catch { /* no words */ } throw new Error(why || "HTTP " + r.status); }
             result = await r.json();
         } else {
             const r = await http(ttsUrl() + "-aligned", { method: "POST", headers: { "Content-Type": "application/json" }, data: body }).promise;
@@ -19529,7 +19529,7 @@ html.cnr-pushed #cnr-root > :is(.cc-io-job, .cc-toast)[data-where="novel"] { lef
         if (cfg.ttsEngine !== "auto" || st.edgeOff) return;
         st.edgeOff = true;
         narrTrace({ kind: "fallback", reason: String(reason || "").slice(0, 80) });
-        try { offerAction(nt("Edge voice failed" + (reason ? " (" + String(reason).slice(0, 80) + ")" : "") + ". The browser voice reads from now on.", "Edge 語音失敗" + (reason ? "（" + String(reason).slice(0, 80) + "）" : "") + "。之後改用瀏覽器語音朗讀。"), nt("Try Edge again", "重試 Edge"), edgeRetry); } catch { /* fine */ }
+        try { offerAction(nt("Edge voice failed" + (reason ? " (" + String(reason).slice(0, 160) + ")" : "") + ". The browser voice reads from now on.", "Edge 語音失敗" + (reason ? "（" + String(reason).slice(0, 160) + "）" : "") + "。之後改用瀏覽器語音朗讀。"), nt("Try Edge again", "重試 Edge"), edgeRetry); } catch { /* fine */ }
         try { syncSettingsControls(); syncChrome(); } catch { /* fine */ }
     }
     function edgeRetry() {

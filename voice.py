@@ -44,6 +44,7 @@ def simplified(original, simple):
     return simple if isinstance(simple, str) and len(simple) == len(original) else original
 
 
+VERSION = "3.49.3"  # filled in for the phone by build.py
 LOADING = threading.Lock()
 
 
@@ -55,11 +56,14 @@ def edge():
             import certifi
             real, where = ssl.create_default_context, certifi.where
             certifi.where = lambda: "certifi"
-            ssl.create_default_context = lambda *a, **k: real(cadata=certifi.contents()) if k.get("cafile") == "certifi" else real(*a, **k)
+            # aiohttp makes a context of its own while it loads, from the system's certificates: from these too.
+            ssl.create_default_context = lambda *a, **k: real(cadata=certifi.contents())
+            ssl.SSLContext.set_default_verify_paths = lambda self: None  # for aiohttp's context for unchecked connections, never used here
             try:
                 import edge_tts
             finally:
                 ssl.create_default_context, certifi.where = real, where
+                del ssl.SSLContext.set_default_verify_paths  # the built-in one again
         import edge_tts
         return edge_tts
 
@@ -121,4 +125,4 @@ def speak(raw, aligned):
 def check():
     """One line for the window of the phone's start script."""
     status, body, _ = speak(json.dumps({"text": "你好"}), False)
-    return "VOICE: OK" if status == 200 else "VOICE: NOT WORKING - " + json.loads(body)["error"][:200]
+    return f"VOICE {VERSION}: OK" if status == 200 else f"VOICE {VERSION}: NOT WORKING - " + json.loads(body)["error"][:300]

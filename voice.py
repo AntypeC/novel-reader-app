@@ -3,7 +3,7 @@
 Needs edge-tts in the Python that runs the launcher. Without it the launcher still works; only the voice is off.
 opencc turns the text into Simplified characters for the voice. Without it (it is hard to install on Android) the app's own conversion is used.
 """
-import asyncio, base64, functools, importlib.util, json, os, sys
+import asyncio, base64, functools, importlib.util, json, os, ssl, sys, threading, traceback
 
 # On a phone nothing has to be installed: voice-parts.zip holds edge-tts and what it needs, in plain Python (tools/make-voice-parts.py).
 PARTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "voice-parts.zip")
@@ -44,8 +44,28 @@ def simplified(original, simple):
     return simple if isinstance(simple, str) and len(simple) == len(original) else original
 
 
+LOADING = threading.Lock()
+
+
+def edge():
+    """edge_tts. From voice-parts.zip its certificates would go through a temporary file, which was missing on a phone
+    ("[Errno 2] No such file or directory"): they are handed over directly instead, checked just the same."""
+    with LOADING:
+        if "edge_tts" not in sys.modules and os.path.isfile(PARTS):
+            import certifi
+            real, where = ssl.create_default_context, certifi.where
+            certifi.where = lambda: "certifi"
+            ssl.create_default_context = lambda *a, **k: real(cadata=certifi.contents()) if k.get("cafile") == "certifi" else real(*a, **k)
+            try:
+                import edge_tts
+            finally:
+                ssl.create_default_context, certifi.where = real, where
+        import edge_tts
+        return edge_tts
+
+
 async def synthesize(text, voice, rate, words):
-    import edge_tts
+    edge_tts = edge()
     options = {"boundary": "WordBoundary"} if words else {}
     audio, boundaries = bytearray(), []
     async for chunk in edge_tts.Communicate(text, voice, rate=f"{rate:+d}%", **options).stream():
@@ -93,6 +113,8 @@ def speak(raw, aligned):
         why = str(e) or type(e).__name__
         if "name resolution" in why or "No address associated" in why or "Cannot connect" in why or "unreachable" in why:
             why = "no connection to Microsoft's voice service: " + why
+        elif not isinstance(e, RuntimeError):  # the places it came from, last one first: nobody can look into a phone
+            why += " | " + " < ".join(f"{os.path.basename(f.filename)}:{f.lineno}" for f in reversed(traceback.extract_tb(e.__traceback__)[-4:]))
         return error(502, why)
 
 

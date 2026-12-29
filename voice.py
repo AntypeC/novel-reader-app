@@ -24,9 +24,16 @@ def available():
 def converter():
     try:
         from opencc import OpenCC
-    except ImportError:
+    except Exception:  # noqa: BLE001  not there, or broken
         return None
-    return OpenCC("t2s.json")
+    for name in ("t2s.json", "t2s"):  # opencc-python-reimplemented adds ".json" itself
+        try:
+            made = OpenCC(name)
+            if made.convert("門") == "门":
+                return made
+        except Exception:  # noqa: BLE001
+            pass
+    return None  # the voice does not depend on it
 
 
 def display_offsets(original):
@@ -44,7 +51,7 @@ def simplified(original, simple):
     return simple if isinstance(simple, str) and len(simple) == len(original) else original
 
 
-VERSION = "3.49.3"  # filled in for the phone by build.py
+VERSION = "3.49.4"  # filled in for the phone by build.py
 LOADING = threading.Lock()
 
 

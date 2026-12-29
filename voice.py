@@ -1,0 +1,86 @@
+"""Edge TTS inside the launcher (it was novel-tts/server.py on port 8765).
+
+Needs edge-tts in the Python that runs the launcher. Without it the launcher still works; only the voice is off.
+opencc turns the text into Simplified characters for the voice. Without it (it is hard to install on Android) the app's own conversion is used.
+"""
+import asyncio, base64, functools, importlib.util, json
+
+VOICES = {"zh-CN-YunxiNeural", "zh-CN-YunjianNeural", "zh-CN-XiaoxiaoNeural", "zh-TW-YunJheNeural"}
+MAX_TEXT = 2500
+
+
+def available():
+    return bool(importlib.util.find_spec("edge_tts"))
+
+
+@functools.lru_cache(maxsize=1)
+def converter():
+    try:
+        from opencc import OpenCC
+    except ImportError:
+        return None
+    return OpenCC("t2s.json")
+
+
+def display_offsets(original):
+    """Maps a position in the Simplified text that is spoken back to a position in the text on the page."""
+    if not converter():
+        return lambda pos: pos  # simplified(): one character for one character
+    convert = converter().convert
+    positions = [0] + [len(convert(original[:i])) for i in range(1, len(original) + 1)]
+    return lambda pos: min(range(len(positions)), key=lambda i: abs(positions[i] - pos))
+
+
+def simplified(original, simple):
+    if converter():
+        return converter().convert(original)
+    return simple if isinstance(simple, str) and len(simple) == len(original) else original
+
+
+async def synthesize(text, voice, rate, words):
+    import edge_tts
+    options = {"boundary": "WordBoundary"} if words else {}
+    audio, boundaries = bytearray(), []
+    async for chunk in edge_tts.Communicate(text, voice, rate=f"{rate:+d}%", **options).stream():
+        if chunk["type"] == "audio":
+            audio.extend(chunk["data"])
+        elif words and chunk["type"] == "WordBoundary":
+            start = chunk["offset"] / 10_000_000
+            boundaries.append({"text": chunk["text"], "start": round(start, 4), "end": round(start + chunk["duration"] / 10_000_000, 4)})
+    if not audio:
+        raise RuntimeError("No audio returned")
+    return bytes(audio), boundaries
+
+
+def error(status, message):
+    return status, json.dumps({"error": message}).encode(), "application/json"
+
+
+def speak(raw, aligned):
+    """Answers one request: (status, body, content type). aligned adds the time of every word."""
+    if not available():
+        return error(503, "Edge TTS is not installed: pip install edge-tts")
+    try:
+        data = json.loads(raw)
+        original = str(data.get("text", ""))[:MAX_TEXT]
+        voice, rate = data.get("voice", "zh-CN-YunxiNeural"), int(data.get("rate", 0))
+    except (ValueError, TypeError, AttributeError):
+        return error(400, "Invalid request")
+    if not original.strip() or voice not in VOICES or not -50 <= rate <= 100:
+        return error(400, "Invalid request")
+    try:
+        text = simplified(original, data.get("simple"))
+        audio, boundaries = asyncio.run(synthesize(text, voice, rate, aligned))
+        if not aligned:
+            return 200, audio, "audio/mpeg"
+        to_original, cursor = display_offsets(original), 0
+        for b in boundaries:
+            start = text.find(b["text"], cursor)
+            if start < 0:
+                continue
+            cursor = start + len(b["text"])
+            b["displayStart"], b["displayEnd"] = to_original(start), to_original(cursor)
+        return 200, json.dumps({"audio": base64.b64encode(audio).decode("ascii"), "mime": "audio/mpeg", "boundaries": boundaries,
+                                "duration": max((b["end"] for b in boundaries), default=0)}).encode(), "application/json"
+    except Exception as e:  # noqa: BLE001
+        return error(502, str(e))
